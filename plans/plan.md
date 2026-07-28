@@ -131,7 +131,7 @@ any substitute producer or consumer speaking the same format works identically.
 ### Step 1: Scaffold and define the repository descriptor
 - **Problem:** Create the uv project and strict versioned TOML contract for commands, path classes, mappings, escalation, cwd, and cost class.
 - **Type:** code
-- **Issue:** #
+- **Issue:** #1
 - **Flags:** --reviewers deep --isolation worktree
 - **Produces:** scaffold, `models.py`, `descriptor.py`, `docs/descriptor-reference.md` (expanded descriptor reference; the §6 example stays normative for table and field names)
 - **Done when:** valid descriptors parse; unknown versions, duplicate mappings, unsafe cwd, and malformed commands fail explicitly
@@ -141,7 +141,7 @@ any substitute producer or consumer speaking the same format works identically.
 ### Step 2: Collect and classify Git changes
 - **Problem:** Implement staged, unstaged, combined, and base-ref change collection with rename/delete handling and Windows path normalization.
 - **Type:** code
-- **Issue:** #
+- **Issue:** #2
 - **Flags:** --reviewers deep --isolation worktree
 - **Produces:** `changes.py`, temporary-repository fixtures
 - **Done when:** all diff modes produce deterministic normalized change records and preserve rename/delete evidence
@@ -151,7 +151,7 @@ any substitute producer or consumer speaking the same format works identically.
 ### Step 3: Build plan and explanation output
 - **Problem:** Resolve changed files through mappings, deduplicate commands, apply explicit escalation, and render exact rationale.
 - **Type:** code
-- **Issue:** #
+- **Issue:** #3
 - **Flags:** --reviewers deep --isolation worktree
 - **Produces:** `planner.py`, `changed-check plan/explain`, text and JSON output
 - **Done when:** docs-only, isolated, shared, config, and unknown fixtures select the expected checks or visible unsupported state, and the process exit status follows the §10 exit-code contract
@@ -161,7 +161,7 @@ any substitute producer or consumer speaking the same format works identically.
 ### Step 4: Execute declared checks safely
 - **Problem:** Run the resolved plan from declared roots with bounded subprocess handling and complete result evidence.
 - **Type:** code
-- **Issue:** #
+- **Issue:** #4
 - **Flags:** --reviewers deep --isolation worktree
 - **Produces:** `runner.py`, `changed-check run`, execution reports
 - **Done when:** exit codes, duration, stdout/stderr, skipped commands, and cwd are preserved; a failed check makes the run fail; a timed-out command fails its check with the timeout bound preserved in result evidence; the run's own exit status follows the §10 exit-code contract
@@ -170,7 +170,7 @@ any substitute producer or consumer speaking the same format works identically.
 ### Step 5: Validate narrowness and escalation end-to-end
 - **Problem:** Exercise the production CLI against representative fixture repositories and compare selected checks with expected safe coverage.
 - **Type:** code
-- **Issue:** #
+- **Issue:** #5
 - **Flags:** --reviewers code --isolation worktree
 - **Produces:** end-to-end fixture matrix, `docs/authoring-descriptors.md`, and a real `.changed-check.toml` for changed-check's own repository (used by Step 6)
 - **Done when:** narrow changes avoid unrelated checks, shared changes escalate, unknowns never pass, and every command is explainable
@@ -179,7 +179,7 @@ any substitute producer or consumer speaking the same format works identically.
 ### Step 6: Operator dogfood on a real change set
 - **Problem:** Run the installed `changed-check` CLI (`plan` and `run`) against a real change set in changed-check's own repository, using the Step 5 descriptor, and confirm narrowness, escalation, and explainability on live substrate.
 - **Type:** operator
-- **Issue:** #
+- **Issue:** #6
 - **Done when:** the operator confirms from observed output that narrow changes select only their mapped checks, shared/configuration changes escalate, and every planned command is explainable
 - **Depends on:** 5
 

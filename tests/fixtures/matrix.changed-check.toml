@@ -1,0 +1,50 @@
+# Representative multi-group descriptor for the Step-5 end-to-end matrix.
+#
+# Two DISJOINT check groups (python vs frontend) prove NARROWNESS: a change in one group
+# never pulls the other's checks. Three escalation rules prove conservative ESCALATION on
+# shared / config / descriptor / test-infra paths that belong to NO path class -- without
+# escalation they would be unsupported; with it they select broad declared checks and stay
+# supported.
+version = 1
+
+[commands.pytest]
+argv = ["uv", "run", "pytest", "-q"]
+cost = "standard"
+
+[commands.ruff]
+argv = ["uv", "run", "ruff", "check", "."]
+cost = "fast"
+
+[commands.mypy]
+argv = ["uv", "run", "mypy", "--strict", "src"]
+cost = "standard"
+
+[commands.frontend-build]
+argv = ["npm", "run", "build"]
+cwd = "web"
+cost = "slow"
+
+[path_classes]
+python = ["src/**/*.py", "tests/**/*.py"]
+frontend = ["web/**/*.ts", "web/**/*.tsx"]
+docs = ["docs/**", "*.md"]
+
+[mappings]
+python = ["pytest", "ruff", "mypy"]
+frontend = ["frontend-build"]
+docs = []
+
+[[escalation]]
+# Shared config: a dependency/tooling change runs the whole python gate.
+when = "pyproject.toml"
+run = ["pytest", "ruff", "mypy"]
+
+[[escalation]]
+# The descriptor itself changed: re-plan EVERYTHING (both groups).
+when = ".changed-check.toml"
+run = ["pytest", "ruff", "mypy", "frontend-build"]
+
+[[escalation]]
+# Test/CI infrastructure changed: run the full gate set.
+when = ".github/workflows/*.yml"
+run = ["pytest", "ruff", "mypy", "frontend-build"]

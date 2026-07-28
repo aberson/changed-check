@@ -179,6 +179,7 @@ any substitute producer or consumer speaking the same format works identically.
 - **Produces:** end-to-end fixture matrix, `docs/authoring-descriptors.md`, and a real `.changed-check.toml` for changed-check's own repository (used by Step 6)
 - **Done when:** narrow changes avoid unrelated checks, shared changes escalate, unknowns never pass, and every command is explainable
 - **Depends on:** 4
+- **Status:** DONE (2026-07-27)
 
 ### Step 6: Operator dogfood on a real change set
 - **Problem:** Run the installed `changed-check` CLI (`plan` and `run`) against a real change set in changed-check's own repository, using the Step 5 descriptor, and confirm narrowness, escalation, and explainability on live substrate.

@@ -1,0 +1,69 @@
+# .changed-check.toml -- changed-check's OWN descriptor (dogfood; used by Step 6).
+#
+# Maps this repository's real structure to its real quality gates. This file is the
+# single source of truth changed-check reads about this repo: a check runs only because
+# a path class maps to a declared command (or an escalation rule forces it), never a
+# heuristic. See docs/authoring-descriptors.md for how to author one, and
+# docs/descriptor-reference.md for the full field reference.
+#
+# Design decisions (this file is a worked exemplar the authoring guide points at, so it is
+# kept coherent):
+#   * Shared / config / lockfile paths (pyproject.toml, uv.lock, and this descriptor
+#     itself) deliberately belong to NO path class -- they are made supported purely by the
+#     [[escalation]] rules below, which is exactly the pattern the guide teaches ("a file
+#     that can invalidate any gate escalates the whole gate"). An earlier revision declared
+#     an inert `config` path class with no mapping; it changed nothing (escalation already
+#     made those files supported) and contradicted the guide, so it was removed.
+#   * A lockfile (uv.lock) change means resolved dependencies moved, so it escalates to the
+#     full gate rather than reading as an unknown/unsupported file.
+#   * Test fixtures under tests/ are data the suite consumes, so a fixture-only change runs
+#     pytest (and only pytest) -- a small narrowness exemplar.
+version = 1
+
+# --- Commands: this project's three real quality gates (plan section 10). ---
+[commands.pytest]
+argv = ["uv", "run", "pytest", "-q"]
+cost = "standard"
+
+[commands.ruff]
+argv = ["uv", "run", "ruff", "check", "."]
+cost = "fast"
+
+[commands.mypy]
+argv = ["uv", "run", "mypy", "--strict", "src"]
+cost = "standard"
+
+# --- Path classes: how this repo's files are grouped. ---
+[path_classes]
+# Source and tests are the python surface -> the full python gate.
+python = ["src/**/*.py", "tests/**/*.py"]
+# Documentation is prose -> no automated check (see mappings below). `**/*.md` matches
+# markdown at ANY depth (README.md, plans/plan.md, docs/*.md), so nested docs are a clean
+# no-check, never an unsupported finding.
+docs = ["docs/**", "**/*.md"]
+# Test fixtures are data the suite reads -> a change re-runs the suite that consumes them.
+fixtures = ["tests/fixtures/**"]
+
+# --- Mappings: which commands each class runs. ---
+[mappings]
+python = ["pytest", "ruff", "mypy"]
+docs = []  # explicitly no check -- a docs-only change is clean, not unsupported.
+fixtures = ["pytest"]  # a fixture change is validated by re-running pytest, not the linters.
+
+# --- Escalation: shared / config / lockfile changes run the full gate set (conservative). ---
+# These paths belong to NO path class on purpose; the escalation is what makes them
+# supported (and broad) -- the exact pattern docs/authoring-descriptors.md teaches.
+[[escalation]]
+# A dependency or tooling change in pyproject.toml can invalidate any gate: run them all.
+when = "pyproject.toml"
+run = ["pytest", "ruff", "mypy"]
+
+[[escalation]]
+# A lockfile change means resolved dependencies moved -> re-run the whole gate.
+when = "uv.lock"
+run = ["pytest", "ruff", "mypy"]
+
+[[escalation]]
+# A change to this descriptor itself re-plans everything: run the full gate.
+when = ".changed-check.toml"
+run = ["pytest", "ruff", "mypy"]

@@ -136,6 +136,7 @@ any substitute producer or consumer speaking the same format works identically.
 - **Produces:** scaffold, `models.py`, `descriptor.py`, `docs/descriptor-reference.md` (expanded descriptor reference; the §6 example stays normative for table and field names)
 - **Done when:** valid descriptors parse; unknown versions, duplicate mappings, unsafe cwd, and malformed commands fail explicitly
 - **Depends on:** none
+- **Status:** DONE (2026-07-27)
 
 <!-- autofix-applied: 2026-07-25 -->
 ### Step 2: Collect and classify Git changes

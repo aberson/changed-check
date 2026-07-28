@@ -1,0 +1,31 @@
+# Golden valid descriptor. Exercises defaults (ruff omits cwd + timeout_seconds),
+# a subdirectory cwd (build), an explicitly-empty mapping (docs = []), and escalation.
+version = 1
+
+[commands.pytest]
+argv = ["uv", "run", "pytest", "-q"]
+cwd = "."
+cost = "standard"
+timeout_seconds = 600
+
+[commands.ruff]
+argv = ["uv", "run", "ruff", "check", "."]
+cost = "fast"
+
+[commands.build]
+argv = ["uv", "build"]
+cwd = "packages/app"
+cost = "slow"
+timeout_seconds = 1200
+
+[path_classes]
+python = ["src/**/*.py", "tests/**/*.py"]
+docs = ["docs/**", "*.md"]
+
+[mappings]
+python = ["pytest", "ruff"]
+docs = []
+
+[[escalation]]
+when = "pyproject.toml"
+run = ["pytest", "ruff"]

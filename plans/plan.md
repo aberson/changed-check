@@ -147,6 +147,7 @@ any substitute producer or consumer speaking the same format works identically.
 - **Produces:** `changes.py`, temporary-repository fixtures
 - **Done when:** all diff modes produce deterministic normalized change records and preserve rename/delete evidence
 - **Depends on:** 1
+- **Status:** DONE (2026-07-27)
 
 <!-- autofix-applied: 2026-07-25 -->
 ### Step 3: Build plan and explanation output

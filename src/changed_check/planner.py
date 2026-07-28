@@ -55,6 +55,7 @@ from changed_check.models import (
     UnsupportedFinding,
     resolve_exit_code,
 )
+from changed_check.textsafe import escape_controls
 
 # --------------------------------------------------------------------------------------
 # Glob matching. Pure-string, deterministic, supports ``**`` recursive globbing.
@@ -342,16 +343,18 @@ def render_plan_text(plan: Plan) -> str:
         lines.append(f"Planned checks ({len(plan.checks)}):")
         for check in plan.checks:
             command = check.command
-            lines.append(f"  - {command.name}  [{command.cost.value}]")
-            lines.append(f"      argv: {' '.join(command.argv)}")
-            lines.append(f"      cwd: {command.cwd}")
+            files = ", ".join(escape_controls(path) for path in check.triggering_files)
+            lines.append(f"  - {escape_controls(command.name)}  [{command.cost.value}]")
+            lines.append(f"      argv: {escape_controls(' '.join(command.argv))}")
+            lines.append(f"      cwd: {escape_controls(command.cwd)}")
             lines.append(f"      timeout: {command.timeout_seconds}s")
-            lines.append(f"      triggered by: {', '.join(check.triggering_files)}")
+            lines.append(f"      triggered by: {files}")
             escalated_by = _escalation_rules(check)
             if escalated_by:
                 # Section 6 "Plan before run": the escalation rule is a required field in
                 # BOTH text and JSON, so escalated checks name their forcing rule here too.
-                lines.append(f"      escalated by: {', '.join(escalated_by)}")
+                rules = ", ".join(escape_controls(rule) for rule in escalated_by)
+                lines.append(f"      escalated by: {rules}")
     else:
         lines.append("Planned checks (0): none")
     lines.append("")
@@ -359,13 +362,14 @@ def render_plan_text(plan: Plan) -> str:
     if plan.no_check:
         lines.append(f"No check declared ({len(plan.no_check)}):")
         for no_check in plan.no_check:
-            lines.append(f"  - {no_check.path}  (matched: {', '.join(no_check.classes)})")
+            classes = ", ".join(escape_controls(name) for name in no_check.classes)
+            lines.append(f"  - {escape_controls(no_check.path)}  (matched: {classes})")
         lines.append("")
 
     if plan.unsupported:
         lines.append(f"UNSUPPORTED - no declared path class ({len(plan.unsupported)}):")
         for finding in plan.unsupported:
-            lines.append(f"  - {finding.path}: {finding.reason}")
+            lines.append(f"  - {escape_controls(finding.path)}: {escape_controls(finding.reason)}")
     else:
         lines.append("Unsupported (0): none")
 
@@ -389,13 +393,17 @@ def render_explain_text(plan: Plan) -> str:
         lines.append("Why each command runs:")
         for check in plan.checks:
             command = check.command
-            lines.append(f"  {command.name}  (argv: {' '.join(command.argv)}; cwd: {command.cwd})")
+            name = escape_controls(command.name)
+            argv = escape_controls(" ".join(command.argv))
+            cwd = escape_controls(command.cwd)
+            lines.append(f"  {name}  (argv: {argv}; cwd: {cwd})")
             for trigger in check.triggers:
+                rule = escape_controls(trigger.rule)
                 if trigger.kind is SelectionKind.MAPPING:
-                    reason = f"matched path class '{trigger.rule}'"
+                    reason = f"matched path class '{rule}'"
                 else:
-                    reason = f"escalation rule when='{trigger.rule}'"
-                lines.append(f"      - {trigger.path}: {reason}")
+                    reason = f"escalation rule when='{rule}'"
+                lines.append(f"      - {escape_controls(trigger.path)}: {reason}")
     else:
         lines.append("Why each command runs: no commands were selected.")
     lines.append("")
@@ -403,14 +411,15 @@ def render_explain_text(plan: Plan) -> str:
     if plan.no_check:
         lines.append("Matched but no check declared (explicit, clean):")
         for no_check in plan.no_check:
-            matched = ", ".join(no_check.classes)
-            lines.append(f"  - {no_check.path}: matched {matched} -> [] (no check)")
+            path = escape_controls(no_check.path)
+            matched = ", ".join(escape_controls(name) for name in no_check.classes)
+            lines.append(f"  - {path}: matched {matched} -> [] (no check)")
         lines.append("")
 
     if plan.unsupported:
         lines.append("Unsupported (unknown is visible; drives exit 2):")
         for finding in plan.unsupported:
-            lines.append(f"  - {finding.path}: {finding.reason}")
+            lines.append(f"  - {escape_controls(finding.path)}: {escape_controls(finding.reason)}")
     else:
         lines.append("Unsupported: none.")
 

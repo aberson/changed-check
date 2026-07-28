@@ -88,6 +88,15 @@ run = ["pytest"]
 - **Trust boundary.** Commands are argv token lists run with `shell=False` (no shell interpolation of
   filenames). The descriptor is *trusted repository code* — running against an untrusted repo
   executes that repo's commands.
+
+  > **Environment inheritance — read before running against an unfamiliar repo.** `changed-check run`
+  > executes the repository's declared commands **with your full environment inherited** — the same
+  > `PATH`, virtualenv, and **every environment variable in your shell, including any secrets** (API
+  > tokens, cloud credentials). This is deliberate: real checks need `PATH`/venv/etc., exactly like
+  > `make` or an `npm` script. It also means **only run descriptors you trust**, the same rule you
+  > already apply to `make`/`npm`. A future opt-in `--clean-env` / env-allowlist mode (v1.1 idea) may
+  > let you scrub the child environment, but it is off by default because it would break legitimate
+  > checks that rely on inherited tooling.
 - **Machine seam is the JSON format.** JSON reports carry `schema_version = 1`; downstream consumers
   bind to the format contract, never to internals.
 

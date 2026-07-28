@@ -9,7 +9,11 @@ Verbs:
   never produced by ``plan``.
 * ``explain`` — the same resolution, rendered as full rationale (why each command runs /
   why a path is unsupported). Same flags and exit contract as ``plan``.
-* ``run`` — Step 4 (bounded subprocess execution). A stub in this build.
+* ``run`` — collect changes, build the plan, then execute each check with bounded,
+  cwd-contained subprocess handling and render an execution report (text or ``--json``).
+  Exit status follows section 10: ``0`` all pass / ``1`` a check failed or timed out /
+  ``2`` all pass but unsupported findings present / ``3`` descriptor or usage error.
+  ``--skip NAME`` (repeatable) records the named command as skipped without running it.
 
 Flag vocabulary (finalized here, per section 10, against Step 2's ``DiffMode``):
 
@@ -45,8 +49,8 @@ from changed_check.planner import (
     render_explain_text,
     render_plan_text,
 )
-
-_RUN_NOT_IMPLEMENTED = "changed-check: 'run' is not implemented yet (Step 4)"
+from changed_check.runner import render_run_text, run_exit_code, run_plan, run_to_dict
+from changed_check.textsafe import escape_controls
 
 
 class _UsageErrorParser(argparse.ArgumentParser):
@@ -132,7 +136,16 @@ def build_parser() -> argparse.ArgumentParser:
     )
     _add_common_arguments(explain_parser)
 
-    subparsers.add_parser("run", help="run the planned checks (not implemented in this build)")
+    run_parser = subparsers.add_parser("run", help="execute the planned checks")
+    _add_common_arguments(run_parser)
+    run_parser.add_argument(
+        "--skip",
+        metavar="NAME",
+        action="append",
+        default=[],
+        help="skip the named command without running it (repeatable); "
+        "recorded as skipped in the execution report",
+    )
     return parser
 
 
@@ -151,12 +164,13 @@ def _resolve_mode(args: argparse.Namespace) -> tuple[DiffMode, str | None]:
     return DiffMode.COMBINED, None
 
 
-def _build_plan_from_args(args: argparse.Namespace) -> Plan:
+def _resolve_root_and_plan(args: argparse.Namespace) -> tuple[Path, Plan]:
     """Resolve root + descriptor, collect changes, and build the plan.
 
-    Any :class:`~changed_check.descriptor.ChangedCheckError` (missing repo, missing or
-    invalid descriptor, git failure, bad ref) propagates to :func:`main`, which maps it to
-    exit 3.
+    Returns the resolved target root alongside the plan -- the ``run`` verb needs the root
+    to bound subprocess execution under it. Any
+    :class:`~changed_check.descriptor.ChangedCheckError` (missing repo, missing or invalid
+    descriptor, git failure, bad ref) propagates to the caller, which maps it to exit 3.
     """
 
     root_override = Path(args.root) if args.root else None
@@ -169,7 +183,7 @@ def _build_plan_from_args(args: argparse.Namespace) -> Plan:
     )
     descriptor = load_descriptor(descriptor_path)
     changes = collect_changes(target_root=target_root, mode=mode, ref=ref)
-    return build_plan(descriptor=descriptor, changes=changes)
+    return target_root, build_plan(descriptor=descriptor, changes=changes)
 
 
 def _emit(text: str) -> None:
@@ -178,9 +192,9 @@ def _emit(text: str) -> None:
 
 def _run_plan_verb(args: argparse.Namespace, *, explain: bool) -> int:
     try:
-        plan = _build_plan_from_args(args)
+        _, plan = _resolve_root_and_plan(args)
     except ChangedCheckError as error:
-        print(str(error), file=sys.stderr)
+        print(escape_controls(str(error)), file=sys.stderr)
         return int(error.exit_code)
 
     if args.json:
@@ -190,6 +204,30 @@ def _run_plan_verb(args: argparse.Namespace, *, explain: bool) -> int:
     else:
         _emit(render_plan_text(plan))
     return plan_exit_code(plan)
+
+
+def _run_run_verb(args: argparse.Namespace) -> int:
+    """Execute the plan and render the execution report; exit per section 10.
+
+    A descriptor/usage error while resolving (exit 3) and a cwd-containment refusal
+    (:class:`~changed_check.runner.RunnerError`, also exit 3) are both
+    :class:`~changed_check.descriptor.ChangedCheckError`\\ s caught here. The refusal is
+    fail-closed: nothing executed. Error text is control-sanitized before it reaches the
+    terminal (it can embed untrusted resolved paths).
+    """
+
+    try:
+        target_root, plan = _resolve_root_and_plan(args)
+        run_result = run_plan(plan=plan, target_root=target_root, skip=frozenset(args.skip))
+    except ChangedCheckError as error:
+        print(escape_controls(str(error)), file=sys.stderr)
+        return int(error.exit_code)
+
+    if args.json:
+        _emit(json.dumps(run_to_dict(run_result), indent=2, ensure_ascii=False))
+    else:
+        _emit(render_run_text(run_result))
+    return run_exit_code(run_result)
 
 
 def _configure_utf8_output() -> None:
@@ -228,8 +266,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.print_help(sys.stderr)
         return int(ExitCode.USAGE_OR_DESCRIPTOR_ERROR)
     if args.command == "run":
-        print(_RUN_NOT_IMPLEMENTED, file=sys.stderr)
-        return int(ExitCode.USAGE_OR_DESCRIPTOR_ERROR)
+        return _run_run_verb(args)
     if args.command == "explain":
         return _run_plan_verb(args, explain=True)
     return _run_plan_verb(args, explain=False)

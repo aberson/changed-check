@@ -169,6 +169,7 @@ any substitute producer or consumer speaking the same format works identically.
 - **Produces:** `runner.py`, `changed-check run`, execution reports
 - **Done when:** exit codes, duration, stdout/stderr, skipped commands, and cwd are preserved; a failed check makes the run fail; a timed-out command fails its check with the timeout bound preserved in result evidence; the run's own exit status follows the §10 exit-code contract
 - **Depends on:** 3
+- **Status:** DONE (2026-07-27)
 
 ### Step 5: Validate narrowness and escalation end-to-end
 - **Problem:** Exercise the production CLI against representative fixture repositories and compare selected checks with expected safe coverage.

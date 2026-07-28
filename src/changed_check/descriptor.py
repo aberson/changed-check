@@ -13,6 +13,7 @@ rejected by ``tomllib`` at parse time and re-raised as :class:`DescriptorError`.
 from __future__ import annotations
 
 import hashlib
+import re
 import tomllib
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
@@ -26,6 +27,7 @@ from changed_check.models import (
     EscalationRule,
     ExitCode,
 )
+from changed_check.planner import _compile_glob
 
 DESCRIPTOR_FILENAME = ".changed-check.toml"
 SUPPORTED_VERSION = 1
@@ -180,6 +182,7 @@ def _build_descriptor(document: dict[str, Any], *, source_path: Path, sha256: st
         mappings=mappings,
         escalation=escalation,
     )
+    _validate_globs(path_classes=path_classes, escalation=escalation)
     return Descriptor(
         version=version,
         commands=commands,
@@ -401,6 +404,37 @@ def _check_references(
                     f"escalation[{index}] references command '{command_name}' that is "
                     "not declared in [commands]"
                 )
+
+
+def _validate_globs(
+    *,
+    path_classes: dict[str, tuple[str, ...]],
+    escalation: tuple[EscalationRule, ...],
+) -> None:
+    """Reject any glob pattern that does not compile under the planner's matcher.
+
+    Every ``[path_classes]`` pattern and every ``[[escalation]]`` ``when`` pattern is
+    compiled at load time through the *same* :func:`~changed_check.planner._compile_glob`
+    the engine uses, so a malformed pattern (e.g. a reversed char range ``[z-a]`` or an
+    unterminated range ``[a-\\d]``) is a clean exit-3 :class:`DescriptorError` here rather
+    than an uncaught :class:`re.error` traceback reaching the planner. Validating up front
+    guarantees no bad pattern is ever handed to :func:`~changed_check.planner.build_plan`.
+    """
+
+    for class_name, patterns in path_classes.items():
+        for pattern in patterns:
+            _require_compilable_glob(pattern, ctx=f"path_classes.{class_name}")
+    for index, rule in enumerate(escalation):
+        _require_compilable_glob(rule.when, ctx=f"escalation[{index}].when")
+
+
+def _require_compilable_glob(pattern: str, *, ctx: str) -> None:
+    try:
+        _compile_glob(pattern)
+    except re.error as exc:
+        raise DescriptorError(
+            f"{ctx} glob pattern {pattern!r} is not a valid pattern: {exc}"
+        ) from exc
 
 
 # --------------------------------------------------------------------------------------

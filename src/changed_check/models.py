@@ -136,18 +136,71 @@ class Descriptor:
     sha256: str
 
 
+class SelectionKind(enum.Enum):
+    """Why a changed path pulled a command into the plan.
+
+    ``MAPPING`` — the path matched a ``[path_classes]`` glob whose class maps to the
+    command. ``ESCALATION`` — the path matched an ``[[escalation]]`` rule's ``when``
+    pattern, forcing the command (conservative shared/config escalation).
+    """
+
+    MAPPING = "mapping"
+    ESCALATION = "escalation"
+
+
+@dataclass(frozen=True)
+class Trigger:
+    """One reason a command is in the plan: which path selected it, and via which rule.
+
+    ``rule`` is the path-class name when ``kind`` is :attr:`SelectionKind.MAPPING`, and
+    the escalation rule's ``when`` pattern when ``kind`` is
+    :attr:`SelectionKind.ESCALATION`.
+    """
+
+    path: str
+    kind: SelectionKind
+    rule: str
+
+
 @dataclass(frozen=True)
 class PlannedCheck:
-    """One command selected for the plan, with why it was selected."""
+    """One command selected for the plan, carrying every reason it was selected.
+
+    Deduplicated by command: a command triggered by several files/rules appears once,
+    with all of its :class:`Trigger`\\ s. ``triggers`` is stored in a deterministic
+    order by the planner.
+    """
 
     command: Command
-    triggered_by: tuple[str, ...]
-    escalated_by: str | None = None
+    triggers: tuple[Trigger, ...]
+
+    @property
+    def triggering_files(self) -> tuple[str, ...]:
+        """The distinct changed paths that selected this command, sorted."""
+
+        return tuple(sorted({trigger.path for trigger in self.triggers}))
+
+
+@dataclass(frozen=True)
+class NoCheckFinding:
+    """A changed path that matched a class explicitly mapped to no check (``[]``).
+
+    Visible and intentional, not "unknown": the descriptor author declared that this
+    class needs no check. Surfaced in output so the decision is auditable, but it never
+    affects the exit status (stays exit 0).
+    """
+
+    path: str
+    classes: tuple[str, ...]
 
 
 @dataclass(frozen=True)
 class UnsupportedFinding:
-    """A changed path with no declared mapping (unknown is visible, never green)."""
+    """A changed path that matched NO declared path class.
+
+    Unknown is visible: this drives a non-success exit (2), never an empty green plan.
+    (A path that matched a class mapped to ``[]`` is a :class:`NoCheckFinding`, not this.)
+    """
 
     path: str
     reason: str
@@ -155,11 +208,23 @@ class UnsupportedFinding:
 
 @dataclass(frozen=True)
 class Plan:
-    """The resolved plan shown before execution (text and JSON)."""
+    """The resolved plan shown before execution (text and JSON).
+
+    ``checks`` are the deduplicated commands to run; ``no_check`` are matched paths with
+    an explicit empty mapping (clean, visible); ``unsupported`` are unmatched paths
+    (drive exit 2). ``descriptor_sha256`` is the visible descriptor hash.
+    """
 
     checks: tuple[PlannedCheck, ...]
+    no_check: tuple[NoCheckFinding, ...]
     unsupported: tuple[UnsupportedFinding, ...]
     descriptor_sha256: str
+
+    @property
+    def has_unsupported(self) -> bool:
+        """True when any unmatched path is present (drives exit 2)."""
+
+        return bool(self.unsupported)
 
 
 @dataclass(frozen=True)

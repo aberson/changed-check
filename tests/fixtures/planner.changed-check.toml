@@ -1,0 +1,37 @@
+# Planner fixture. Exercises the five Step-3 scenarios against one descriptor:
+#   * ISOLATED     src/**/*.py      -> python  -> pytest, ruff (narrow; no app-build, no docs)
+#   * DOCS-ONLY    docs/**, *.md    -> docs    -> [] (explicit no check, clean)
+#   * ISOLATED app packages/app/**  -> app     -> app-build (subdir cwd)
+#   * SHARED/CONFIG pyproject.toml   -> escalation -> pytest, ruff (broader declared checks)
+#   * UNKNOWN      (anything else)   -> unsupported finding (exit 2)
+version = 1
+
+[commands.pytest]
+argv = ["uv", "run", "pytest", "-q"]
+cwd = "."
+cost = "standard"
+timeout_seconds = 600
+
+[commands.ruff]
+argv = ["uv", "run", "ruff", "check", "."]
+cost = "fast"
+
+[commands.app-build]
+argv = ["uv", "build"]
+cwd = "packages/app"
+cost = "slow"
+timeout_seconds = 1200
+
+[path_classes]
+python = ["src/**/*.py", "tests/**/*.py"]
+docs = ["docs/**", "*.md"]
+app = ["packages/app/**"]
+
+[mappings]
+python = ["pytest", "ruff"]
+docs = []
+app = ["app-build"]
+
+[[escalation]]
+when = "pyproject.toml"
+run = ["pytest", "ruff"]

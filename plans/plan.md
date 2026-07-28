@@ -158,6 +158,7 @@ any substitute producer or consumer speaking the same format works identically.
 - **Produces:** `planner.py`, `changed-check plan/explain`, text and JSON output
 - **Done when:** docs-only, isolated, shared, config, and unknown fixtures select the expected checks or visible unsupported state, and the process exit status follows the §10 exit-code contract
 - **Depends on:** 1, 2
+- **Status:** DONE (2026-07-27)
 
 <!-- autofix-applied: 2026-07-25 -->
 ### Step 4: Execute declared checks safely

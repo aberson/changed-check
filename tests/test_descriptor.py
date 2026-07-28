@@ -127,6 +127,46 @@ def test_duplicate_command_in_mapping_fails(tmp_path: Path) -> None:
     _assert_exit3(exc.value)
 
 
+def test_malformed_glob_in_path_class_fails_at_load(tmp_path: Path) -> None:
+    # A reversed char range never compiles; it must be a clean exit-3 DescriptorError at
+    # LOAD time, never an uncaught re.error traceback reaching the planner.
+    path = _write_descriptor(
+        tmp_path,
+        """
+        version = 1
+        [commands.pytest]
+        argv = ["pytest"]
+        [path_classes]
+        python = ["src/[z-a].py"]
+        [mappings]
+        python = ["pytest"]
+        """,
+    )
+    with pytest.raises(DescriptorError) as exc:
+        load_descriptor(path)
+    _assert_exit3(exc.value)
+    assert "path_classes.python" in str(exc.value)
+
+
+def test_malformed_glob_in_escalation_when_fails_at_load(tmp_path: Path) -> None:
+    # The escalation `when` pattern is validated at load time too (same exit-3 contract).
+    path = _write_descriptor(
+        tmp_path,
+        """
+        version = 1
+        [commands.pytest]
+        argv = ["pytest"]
+        [[escalation]]
+        when = "[9-0]config.toml"
+        run = ["pytest"]
+        """,
+    )
+    with pytest.raises(DescriptorError) as exc:
+        load_descriptor(path)
+    _assert_exit3(exc.value)
+    assert "escalation[0].when" in str(exc.value)
+
+
 def test_duplicate_mapping_key_fails_at_parse(tmp_path: Path) -> None:
     # A path class mapped twice is a duplicate TOML key -> rejected as exit-3, not a crash.
     path = _write_descriptor(

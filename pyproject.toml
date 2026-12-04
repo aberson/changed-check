@@ -1,5 +1,6 @@
 [project]
 name = "changed-check"
+license = "MIT"
 version = "0.1.0"
 description = "Map a Git change set to the narrowest repository-declared validation commands."
 readme = "README.md"
